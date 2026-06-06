@@ -1,0 +1,53 @@
+name: Deploy Nodejs code on ExCloud
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Docker Build and Push
+        run: |
+          docker build -t rohitchornele/chaicode-node .
+          docker push rohitchornele/chaicode-node
+
+      - name: Deploy on ExCloud
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 210.79.128.168
+          username: ubuntu
+          key: ${{ secrets.PRIVATE_KEY }}
+          script: |
+            # CD /home/ubuntu/chai-node-server
+            cd /home/ubuntu/chai-node-server
+
+            # git pull
+            git pull origin main
+
+            # make sure to pull a fresh copy of rohitchornele/chaicode-node
+            sudo docker compose pull
+
+            # docker compose up -d
+            sudo docker compose up -d
+
+            # Clean up old/unused images
+            sudo docker image prune -f
